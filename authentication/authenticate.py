@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from utils.command_runner import CommandResult, run_command
+from utils.runtime_paths import target_org_path
 
 
 @dataclass
@@ -181,16 +182,9 @@ def authenticate(project_root):
     #
     # This file belongs to the current job workspace.
     # Different concurrent jobs therefore have different target_org.txt files.
-    target_org_file = (
-        project_root
-        /"salesforce-cicd"
-        / "target_org.txt"
-    )
-    # Make sure the workspace directory exists.
-    target_org_file.parent.mkdir(
-    parents=True,
-    exist_ok=True
-    )
+    #
+    # The runtime directory is created by target_org_path() when needed.
+    target_org_file = target_org_path()
 
     # Write only the Salesforce username.
     #

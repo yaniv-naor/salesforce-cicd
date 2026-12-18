@@ -31,6 +31,7 @@ from configuration.environment import (
     load_target_env
 )
 from deployment.deployment import deployment
+from hygiene.hygiene import run_hygiene
 from preparation.prepare import prepare
 from utils.error_parser import (
     parse_code_coverage_warnings,
@@ -47,6 +48,7 @@ from utils.exit_codes import (
     VALIDATION_FAILED,
 )
 from utils.logger import get_logger, initialize_logger
+from utils.runtime_paths import log_path
 
 
 def _report_deployment_errors(stage_name, deployment_result):
@@ -507,7 +509,8 @@ def main():
         "authenticate",
         "prepare",
         "validate",
-        "deploy"
+        "deploy",
+        "hygiene"
     }
 
     if len(sys.argv) < 2:
@@ -542,7 +545,7 @@ def main():
 
     project_root = Path(__file__).resolve().parent.parent
 
-    log_file = Path(__file__).resolve().parent / "cicd.log"
+    log_file = log_path()
 
     initialize_logger(log_file)
 
@@ -552,25 +555,40 @@ def main():
         f"Requested CI/CD command: {command}"
     )
 
-    if command in {
-        "authenticate",
-        "prepare",
-        "validate",
-        "deploy"
-    }:
-        logger.info(
-            "============================================================"
-        )
+    logger.info(
+        "============================================================"
+    )
 
-        logger.info(
-            "Salesforce CI/CD".center(60)
-        )
+    logger.info(
+        "Salesforce CI/CD".center(60)
+    )
 
-        logger.info(
-            "============================================================"
-        )
+    logger.info(
+        "============================================================"
+    )
 
     try:
+        if command == "hygiene":
+
+            logger.info(
+                "HYGIENE".center(60)
+            )
+
+            logger.info(
+                "------------------------------------------------------------"
+            )
+
+            exit_code = run_hygiene(
+                project_root
+            )
+
+            _display_final_summary(
+                "Hygiene",
+                exit_code
+            )
+
+            return exit_code
+
         if command == "authenticate":
 
             logger.info(

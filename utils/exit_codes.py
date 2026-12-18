@@ -37,3 +37,7 @@ PREPARATION_FAILED = 5
 
 # The CI/CD or Salesforce project configuration is invalid or incomplete.
 CONFIGURATION_ERROR = 6
+
+
+# Repository hygiene found files that should not be tracked in Git.
+HYGIENE_FAILED = 7

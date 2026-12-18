@@ -27,7 +27,13 @@ This document explains the purpose of the main Python modules and the Salesforce
 | `preparation/quick_actions.py` | Applies configured changes to Salesforce Quick Action metadata, including supported Send Email settings. |
 | `preparation/duplication_rules.py` | Applies configured changes to the sort order of Salesforce Duplicate Rules. |
 
-## 4. Shared utilities
+## 4. Repository hygiene
+
+| File | Purpose |
+|---|---|
+| `hygiene/hygiene.py` | Standalone, report-only check that lists files tracked in Git that should not be, such as `node_modules` or `dist`. Based on `git ls-files`; never modifies the repository. Exits non-zero when violations are found. |
+
+## 5. Shared utilities
 
 | File | Purpose |
 |---|---|
@@ -36,8 +42,9 @@ This document explains the purpose of the main Python modules and the Salesforce
 | `utils/error_parser.py` | Parses Salesforce CLI output to extract deployment errors, test failures, and diagnostic information. |
 | `utils/exit_codes.py` | Defines exit-code conventions used to communicate success and failure to the CI/CD platform. |
 | `utils/path_security.py` | Provides shared path-validation helpers intended to prevent file operations from escaping their allowed base directories. |
+| `utils/runtime_paths.py` | Resolves the shared runtime directory (`salesforce-cicd/.runtime/`) and the paths of runtime artifacts such as the log file and the authenticated target org file. |
 
-## 5. Salesforce project configuration and supporting files
+## 6. Salesforce project configuration and supporting files
 
 These files belong to, or are used alongside, the Salesforce project. Their exact location should match the repository layout used by the CI/CD job.
 
@@ -47,10 +54,10 @@ These files belong to, or are used alongside, the Salesforce project. Their exac
 | `config/before-deploy-dev.json` | Example environment-specific preparation configuration included with the tool. Use it as a reference when creating or adapting files for other environments. |
 | `config/before-deploy-{env}.json` | Environment-specific preparation rules selected by `SF_TARGET_ENV`, determining which preparation actions run before validation or deployment. |
 | `filereplacement/` | Holds replacement files referenced by file-replacement rules. Contents depend on the project and its configuration. |
-| `target_org.txt` (in the Salesforce project root) | Stores the authenticated Salesforce username used by subsequent stages to target the intended org explicitly. |
-| `salesforce-cicd/cicd.log` | Workflow log file used for troubleshooting. Logs must not contain authentication URLs, credentials, or other sensitive values. |
+| `salesforce-cicd/.runtime/target_org.txt` | Stores the authenticated Salesforce username used by subsequent stages to target the intended org explicitly. Written during authentication under the shared runtime directory. |
+| `salesforce-cicd/.runtime/cicd.log` | Workflow log file used for troubleshooting. Logs must not contain authentication URLs, credentials, or other sensitive values. |
 
-## 6. Typical execution flow
+## 7. Typical execution flow
 
 1. **Checkout:** The CI/CD job clones the Salesforce source repository and this tool repository, placing the tool under `salesforce-cicd/`.
 2. **Configure:** The job securely provides `auth_url` and sets `SF_TARGET_ENV`.
@@ -59,7 +66,7 @@ These files belong to, or are used alongside, the Salesforce project. Their exac
 5. **Validate:** Run `python .\salesforce-cicd\cicd.py validate` to perform a dry-run validation.
 6. **Deploy:** After successful validation and any required approvals, run `python .\salesforce-cicd\cicd.py deploy`.
 
-## 7. Responsibility boundary
+## 8. Responsibility boundary
 
 - **CI/CD platform:** Checks out repositories, installs prerequisites, provides secrets, controls approvals, invokes stages, and reacts to exit codes.
 - **Python workflow:** Implements reusable Salesforce authentication, preparation, validation, deployment, command execution, and supporting logic.

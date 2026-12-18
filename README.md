@@ -115,6 +115,16 @@ python .\salesforce-cicd\cicd.py deploy
 
 Deploys the prepared source to the authenticated target org. Run it only after the required validation and any approvals required by your organization.
 
+### Repository hygiene (optional)
+
+```powershell
+python .\salesforce-cicd\cicd.py hygiene
+```
+
+Inspects the Salesforce project's Git repository and reports files that are tracked in Git but should not be, such as dependency (`node_modules`) or build output (`dist`) directories. The check is based on Git tracking (`git ls-files`), so a build output directory created during a CI run is not reported as long as it is not committed.
+
+This is a standalone, report-only command. It never deletes files and never modifies the repository, `.gitignore`, or `.forceignore`. It exits with code `7` when forbidden tracked files are found and `0` when the repository is clean, so a CI/CD platform can run it as an early gate and stop the pipeline on a non-zero exit.
+
 ## CI/CD platform responsibilities
 
 The CI/CD platform is responsible for checking out both repositories, installing prerequisites, securely providing environment variables, invoking the commands in the required order, enforcing approvals (especially for production), and handling exit codes.

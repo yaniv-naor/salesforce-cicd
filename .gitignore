@@ -18,5 +18,8 @@ __pycache__/
 # Runtime logs and local debug output
 *.log
 
+# CI/CD runtime artifacts (logs, target org, build manifests)
+.runtime/
+
 # local files
 localfiles/

@@ -27,11 +27,11 @@ complete output is collected for later processing.
 """
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from utils.command_runner import run_command
 from utils.error_parser import parse_deployment_result
 from utils.logger import get_logger
+from utils.runtime_paths import target_org_path
 
 
 @dataclass
@@ -121,13 +121,7 @@ def deployment(project_root, validate_only=False):
 
     logger = get_logger()
 
-    project_root = Path(project_root)
-
-    target_org_file = (
-        project_root
-        /"salesforce-cicd"
-        / "target_org.txt"
-    )
+    target_org_file = target_org_path()
 
     if not target_org_file.exists():
         raise FileNotFoundError(
