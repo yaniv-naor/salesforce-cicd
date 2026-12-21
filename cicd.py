@@ -33,6 +33,7 @@ from configuration.environment import (
 from deployment.deployment import deployment
 from hygiene.hygiene import run_hygiene
 from preparation.prepare import prepare
+from uibundle.runner import run_uibundle
 from utils.error_parser import (
     parse_code_coverage_warnings,
     parse_command_error,
@@ -510,7 +511,8 @@ def main():
         "prepare",
         "validate",
         "deploy",
-        "hygiene"
+        "hygiene",
+        "uibundle"
     }
 
     if len(sys.argv) < 2:
@@ -584,6 +586,27 @@ def main():
 
             _display_final_summary(
                 "Hygiene",
+                exit_code
+            )
+
+            return exit_code
+
+        if command == "uibundle":
+
+            logger.info(
+                "UIBUNDLE".center(60)
+            )
+
+            logger.info(
+                "------------------------------------------------------------"
+            )
+
+            exit_code = run_uibundle(
+                project_root
+            )
+
+            _display_final_summary(
+                "UIBundle",
                 exit_code
             )
 

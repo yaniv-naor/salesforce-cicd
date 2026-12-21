@@ -62,3 +62,11 @@ def log_path():
     """
 
     return runtime_dir() / "cicd.log"
+
+
+def manifest_path():
+    """
+    Return the path to the UIBundle detection manifest.
+    """
+
+    return runtime_dir() / "uibundle-manifest.json"
