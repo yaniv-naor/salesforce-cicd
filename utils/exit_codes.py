@@ -41,3 +41,7 @@ CONFIGURATION_ERROR = 6
 
 # Repository hygiene found files that should not be tracked in Git.
 HYGIENE_FAILED = 7
+
+
+# One or more UIBundle applications failed to build or verify.
+UIBUNDLE_BUILD_FAILED = 8

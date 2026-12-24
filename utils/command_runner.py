@@ -153,13 +153,21 @@ class CommandSpinner:
             time.sleep(0.1)
 
 
+# Command-line tools installed on Windows as .cmd wrappers that cannot be
+# executed directly when shell=False is used.
+_WINDOWS_CMD_WRAPPERS = {
+    "sf": "sf.cmd",
+    "npm": "npm.cmd",
+}
+
+
 def prepare_command(command):
     """
     Prepare an external command for execution on the current operating system.
 
     On Windows, command-line tools installed as .cmd files cannot always be
-    executed directly when shell=False is used. Therefore, Salesforce CLI
-    commands using 'sf' are converted to 'sf.cmd'.
+    executed directly when shell=False is used. Therefore, tools such as the
+    Salesforce CLI ('sf') and npm are converted to their '.cmd' wrappers.
 
     Args:
         command (list[str]):
@@ -172,12 +180,11 @@ def prepare_command(command):
 
     prepared_command = command.copy()
 
-    if (
-        os.name == "nt"
-        and prepared_command
-        and prepared_command[0].lower() == "sf"
-    ):
-        prepared_command[0] = "sf.cmd"
+    if os.name == "nt" and prepared_command:
+        executable = prepared_command[0].lower()
+
+        if executable in _WINDOWS_CMD_WRAPPERS:
+            prepared_command[0] = _WINDOWS_CMD_WRAPPERS[executable]
 
     return prepared_command
 
@@ -206,7 +213,7 @@ def _terminate_process_tree(process):
             pass
 
 
-def run_command(command, timeout=600, max_output_bytes=10 * 1024 * 1024):
+def run_command(command, timeout=600, max_output_bytes=10 * 1024 * 1024, cwd=None):
     """Run a command, stream output to the log, and enforce resource limits.
 
     Args:
@@ -216,6 +223,8 @@ def run_command(command, timeout=600, max_output_bytes=10 * 1024 * 1024):
             still streamed to the log; exceeding this limit terminates the
             command and returns exit code 125 to avoid incomplete JSON being
             mistaken for a successful command result.
+        cwd (str | Path | None): Working directory to run the command in.
+            When None, the command runs in the current working directory.
 
     Returns:
         CommandResult: Exit code and captured output.
@@ -259,6 +268,7 @@ def run_command(command, timeout=600, max_output_bytes=10 * 1024 * 1024):
             errors="replace",
             bufsize=1,
             env=process_environment,
+            cwd=cwd,
             **popen_options
         )
 

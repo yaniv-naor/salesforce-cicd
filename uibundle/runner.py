@@ -1,16 +1,17 @@
 """
 UIBundle stage orchestration.
 
-Coordinates UIBundle detection and manifest writing, and reports a
-readable summary to the console.
+Coordinates UIBundle detection, manifest writing, and the per-application
+npm build, and reports a readable summary to the console.
 
-At this stage the runner performs detection and manifest writing only.
-Node setup and npm build steps are added in a later stage.
+When no applications are found the stage skips the build successfully,
+so projects without uiBundles incur no Node or npm work.
 """
 
-from utils.exit_codes import SUCCESS
+from utils.exit_codes import SUCCESS, UIBUNDLE_BUILD_FAILED
 from utils.logger import get_logger
 
+from uibundle.build import build_applications
 from uibundle.detect import detect_uibundles
 from uibundle.manifest import write_manifest
 
@@ -36,9 +37,30 @@ def _report_detection(logger, detection):
         )
 
 
+def _report_build_summary(logger, results):
+    """Display the aggregate build summary."""
+
+    successful = sum(1 for result in results if result.succeeded)
+    failed = len(results) - successful
+
+    logger.info("")
+    logger.info(
+        "UIBUNDLE BUILD SUMMARY"
+    )
+    logger.info(
+        f"  Applications: {len(results)}"
+    )
+    logger.info(
+        f"  Successful:   {successful}"
+    )
+    logger.info(
+        f"  Failed:       {failed}"
+    )
+
+
 def run_uibundle(project_root):
     """
-    Run UIBundle detection and write the manifest.
+    Run UIBundle detection, write the manifest, and build the applications.
 
     Args:
         project_root (str | Path):
@@ -46,7 +68,9 @@ def run_uibundle(project_root):
 
     Returns:
         int:
-            SUCCESS once detection and manifest writing complete.
+            SUCCESS when no applications are found or all applications
+            build and verify successfully. UIBUNDLE_BUILD_FAILED when one
+            or more applications fail.
     """
 
     logger = get_logger()
@@ -76,4 +100,20 @@ def run_uibundle(project_root):
     )
     # --- END TEMPORARY ---
 
-    return SUCCESS
+    # No applications: skip Node and npm entirely.
+    if not detection["applications_found"]:
+        return SUCCESS
+
+    logger.info("")
+
+    results = build_applications(
+        project_root,
+        detection["applications"]
+    )
+
+    _report_build_summary(logger, results)
+
+    if all(result.succeeded for result in results):
+        return SUCCESS
+
+    return UIBUNDLE_BUILD_FAILED
