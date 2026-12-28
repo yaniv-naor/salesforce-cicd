@@ -70,3 +70,27 @@ def manifest_path():
     """
 
     return runtime_dir() / "uibundle-manifest.json"
+
+
+def cache_dir():
+    """
+    Return the default UIBundle build-cache directory, creating it if needed.
+
+    This is the fallback location used when the ``--build-cache`` flag is
+    given without an explicit path. It lives under the runtime directory
+    (``.runtime/cache``), which is already excluded from Git, so cached
+    build output is never committed.
+
+    Returns:
+        Path:
+            Path to <tool-dir>/.runtime/cache/.
+    """
+
+    directory = runtime_dir() / "cache"
+
+    directory.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    return directory

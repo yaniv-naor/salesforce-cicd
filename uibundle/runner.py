@@ -12,6 +12,7 @@ from utils.exit_codes import SUCCESS, UIBUNDLE_BUILD_FAILED
 from utils.logger import get_logger
 
 from uibundle.build import build_applications
+from uibundle.cache import make_cached_builder
 from uibundle.detect import detect_uibundles
 from uibundle.manifest import write_manifest
 
@@ -58,13 +59,18 @@ def _report_build_summary(logger, results):
     )
 
 
-def run_uibundle(project_root):
+def run_uibundle(project_root, cache_root=None):
     """
     Run UIBundle detection, write the manifest, and build the applications.
 
     Args:
         project_root (str | Path):
             Root directory of the Salesforce project.
+
+        cache_root (str | os.PathLike | None):
+            Root directory of the build cache when the ``--build-cache``
+            flag was given, otherwise None. When set, each application's
+            built output is reused across runs if its source is unchanged.
 
     Returns:
         int:
@@ -104,11 +110,23 @@ def run_uibundle(project_root):
     if not detection["applications_found"]:
         return SUCCESS
 
+    if cache_root is not None:
+        logger.info(
+            f"Build cache: enabled ({cache_root})"
+        )
+        build_one = make_cached_builder(cache_root)
+    else:
+        logger.info(
+            "Build cache: disabled"
+        )
+        build_one = None
+
     logger.info("")
 
     results = build_applications(
         project_root,
-        detection["applications"]
+        detection["applications"],
+        build_one=build_one
     )
 
     _report_build_summary(logger, results)

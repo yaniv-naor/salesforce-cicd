@@ -30,6 +30,7 @@ UI_BUNDLE_CONFIG = "ui-bundle.json"
 STATUS_SUCCESS = "SUCCESS"
 STATUS_FAILED = "FAILED"
 STATUS_NOT_RUN = "NOT RUN"
+STATUS_CACHED = "CACHED (reused)"
 
 
 class ApplicationBuildResult:
@@ -44,8 +45,16 @@ class ApplicationBuildResult:
         self.verify = STATUS_NOT_RUN
         self.error_output = ""
 
+        # Neutral metadata set by the optional build cache when the
+        # output was reused instead of rebuilt. build.py itself does not
+        # read or act on this; it only lets the summary report the reuse.
+        self.from_cache = False
+
     @property
     def succeeded(self):
+        if self.from_cache:
+            return self.verify == STATUS_SUCCESS
+
         return (
             self.npm_ci == STATUS_SUCCESS
             and self.npm_build == STATUS_SUCCESS
@@ -152,7 +161,7 @@ def build_application(project_root, application):
     return result
 
 
-def build_applications(project_root, applications):
+def build_applications(project_root, applications, build_one=None):
     """
     Build every application, continuing past failures.
 
@@ -163,6 +172,12 @@ def build_applications(project_root, applications):
         applications (list[dict]):
             Application entries from the manifest.
 
+        build_one (callable | None):
+            Function ``(project_root, application) -> ApplicationBuildResult``
+            used to produce each application's result. Defaults to the
+            plain :func:`build_application`. The optional build cache
+            injects a wrapper here; this module stays unaware of caching.
+
     Returns:
         list[ApplicationBuildResult]:
             One result per application, in input order.
@@ -172,13 +187,16 @@ def build_applications(project_root, applications):
     results = []
     total = len(applications)
 
+    if build_one is None:
+        build_one = build_application
+
     for index, application in enumerate(applications, start=1):
 
         logger.info(
             f"[{index}/{total}] {application['name']}"
         )
 
-        result = build_application(project_root, application)
+        result = build_one(project_root, application)
 
         _report_application(logger, result)
 

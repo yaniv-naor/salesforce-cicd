@@ -21,6 +21,7 @@ Validate and Deploy share the same Salesforce deployment mechanism.
 The only difference is the validate_only flag passed to deployment().
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -49,7 +50,46 @@ from utils.exit_codes import (
     VALIDATION_FAILED,
 )
 from utils.logger import get_logger, initialize_logger
-from utils.runtime_paths import log_path
+from utils.runtime_paths import cache_dir, log_path
+
+
+# Flag that enables the UIBundle build cache, optionally with a path.
+BUILD_CACHE_FLAG = "--build-cache"
+
+
+def _parse_build_cache_option(args):
+    """
+    Resolve the UIBundle build-cache option from command arguments.
+
+    The flag has two parts:
+
+    - Its presence enables caching.
+    - An optional value after it is the cache directory. When the flag
+      is given without a value, the default location is computed in code
+      (utils.runtime_paths.cache_dir).
+
+    Args:
+        args (list[str]):
+            Arguments after the command name (sys.argv[2:]).
+
+    Returns:
+        str | None:
+            The cache directory path when caching is enabled, otherwise
+            None.
+    """
+
+    if BUILD_CACHE_FLAG not in args:
+        return None
+
+    index = args.index(BUILD_CACHE_FLAG)
+
+    if index + 1 < len(args):
+        candidate = args[index + 1]
+
+        if not candidate.startswith("--"):
+            return candidate
+
+    return os.fspath(cache_dir())
 
 
 def _report_deployment_errors(stage_name, deployment_result):
@@ -601,8 +641,13 @@ def main():
                 "------------------------------------------------------------"
             )
 
+            cache_root = _parse_build_cache_option(
+                sys.argv[2:]
+            )
+
             exit_code = run_uibundle(
-                project_root
+                project_root,
+                cache_root=cache_root
             )
 
             _display_final_summary(
