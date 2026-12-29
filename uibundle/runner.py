@@ -95,17 +95,6 @@ def run_uibundle(project_root, cache_root=None):
         f"Manifest written: {manifest_file}"
     )
 
-    # --- TEMPORARY (remove after pipeline validation) ---
-    # Print the manifest content so the result can be inspected directly
-    # in the CI logs while this stage is being validated.
-    logger.info(
-        "Manifest content:"
-    )
-    logger.info(
-        manifest_file.read_text(encoding="utf-8")
-    )
-    # --- END TEMPORARY ---
-
     # No applications: skip Node and npm entirely.
     if not detection["applications_found"]:
         return SUCCESS
