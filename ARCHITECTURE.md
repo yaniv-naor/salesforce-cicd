@@ -33,18 +33,28 @@ This document explains the purpose of the main Python modules and the Salesforce
 |---|---|
 | `hygiene/hygiene.py` | Standalone, report-only check that lists files tracked in Git that should not be, such as `node_modules` or `dist`. Based on `git ls-files`; never modifies the repository. Exits non-zero when violations are found. |
 
-## 5. Shared utilities
+## 5. UIBundle build
 
 | File | Purpose |
 |---|---|
-| `utils/command_runner.py` | Runs external commands such as Salesforce CLI, streams command output, and returns the execution result. |
+| `uibundle/runner.py` | Orchestrates the UIBundle stage: detection, manifest writing, and the per-application build. Skips cleanly when no applications are found, and enables the optional build cache when requested. |
+| `uibundle/detect.py` | Scans `force-app` for `uiBundles` directories and lists the applications found, pruning directories that are never relevant (`node_modules`, `dist`, `.git`, `.sf`, `.sfdx`). |
+| `uibundle/manifest.py` | Writes the detection result as a JSON manifest under the runtime directory. |
+| `uibundle/build.py` | Builds each application with `npm ci` followed by `npm run build`, then verifies the build output directory. Stays unaware of caching; the per-application builder can be injected. |
+| `uibundle/cache.py` | Optional build cache. Computes a source fingerprint, reuses a previously built output directory when the source is unchanged (skipping npm), and stores new builds, keeping only the latest per application. Any cache failure degrades gracefully to a full build. |
+
+## 6. Shared utilities
+
+| File | Purpose |
+|---|---|
+| `utils/command_runner.py` | Runs external commands such as the Salesforce CLI and npm (with an optional working directory), streams command output, and returns the execution result. |
 | `utils/logger.py` | Centralizes logging for troubleshooting and execution records. |
 | `utils/error_parser.py` | Parses Salesforce CLI output to extract deployment errors, test failures, and diagnostic information. |
 | `utils/exit_codes.py` | Defines exit-code conventions used to communicate success and failure to the CI/CD platform. |
 | `utils/path_security.py` | Provides shared path-validation helpers intended to prevent file operations from escaping their allowed base directories. |
-| `utils/runtime_paths.py` | Resolves the shared runtime directory (`salesforce-cicd/.runtime/`) and the paths of runtime artifacts such as the log file and the authenticated target org file. |
+| `utils/runtime_paths.py` | Resolves the shared runtime directory (`salesforce-cicd/.runtime/`) and the paths of runtime artifacts such as the log file, the authenticated target org file, the UIBundle manifest, and the build-cache directory. |
 
-## 6. Salesforce project configuration and supporting files
+## 7. Salesforce project configuration and supporting files
 
 These files belong to, or are used alongside, the Salesforce project. Their exact location should match the repository layout used by the CI/CD job.
 
@@ -56,17 +66,21 @@ These files belong to, or are used alongside, the Salesforce project. Their exac
 | `filereplacement/` | Holds replacement files referenced by file-replacement rules. Contents depend on the project and its configuration. |
 | `salesforce-cicd/.runtime/target_org.txt` | Stores the authenticated Salesforce username used by subsequent stages to target the intended org explicitly. Written during authentication under the shared runtime directory. |
 | `salesforce-cicd/.runtime/cicd.log` | Workflow log file used for troubleshooting. Logs must not contain authentication URLs, credentials, or other sensitive values. |
+| `salesforce-cicd/.runtime/uibundle-manifest.json` | UIBundle detection result (the applications found), regenerated on each run. Not a source of truth and not committed. |
+| `salesforce-cicd/.runtime/cache/` | Optional UIBundle build cache used by `uibundle --build-cache`. The CI/CD platform persists this directory across runs; the tool reuses stored output when an application's source is unchanged. |
 
-## 7. Typical execution flow
+## 8. Typical execution flow
 
 1. **Checkout:** The CI/CD job clones the Salesforce source repository and this tool repository, placing the tool under `salesforce-cicd/`.
 2. **Configure:** The job securely provides `auth_url` and sets `SF_TARGET_ENV`.
-3. **Authenticate:** Run `python .\salesforce-cicd\cicd.py authenticate`.
-4. **Prepare:** Run `python .\salesforce-cicd\cicd.py prepare`.
-5. **Validate:** Run `python .\salesforce-cicd\cicd.py validate` to perform a dry-run validation.
-6. **Deploy:** After successful validation and any required approvals, run `python .\salesforce-cicd\cicd.py deploy`.
+3. **Repository hygiene (optional):** Run `python .\salesforce-cicd\cicd.py hygiene` as an early gate that stops the pipeline when forbidden files are tracked in Git.
+4. **Authenticate:** Run `python .\salesforce-cicd\cicd.py authenticate`.
+5. **Prepare:** Run `python .\salesforce-cicd\cicd.py prepare`.
+6. **Build UIBundles:** Run `python .\salesforce-cicd\cicd.py uibundle` (optionally with `--build-cache`). Skips cleanly when the project has no uiBundles.
+7. **Validate:** Run `python .\salesforce-cicd\cicd.py validate` to perform a dry-run validation.
+8. **Deploy:** After successful validation and any required approvals, run `python .\salesforce-cicd\cicd.py deploy`.
 
-## 8. Responsibility boundary
+## 9. Responsibility boundary
 
-- **CI/CD platform:** Checks out repositories, installs prerequisites, provides secrets, controls approvals, invokes stages, and reacts to exit codes.
-- **Python workflow:** Implements reusable Salesforce authentication, preparation, validation, deployment, command execution, and supporting logic.
+- **CI/CD platform:** Checks out repositories, installs prerequisites (including Node.js when the project has uiBundles), persists the build-cache directory across runs when `--build-cache` is used, provides secrets, controls approvals, invokes stages, and reacts to exit codes.
+- **Python workflow:** Implements reusable Salesforce authentication, preparation, validation, deployment, repository hygiene, UIBundle detection and build (with optional build caching), command execution, and supporting logic.
